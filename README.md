@@ -2,14 +2,14 @@
 
 A local-first desktop app for **Windows, macOS and Linux** (Python + Qt/PySide6) for PDF, image and Office document processing. It is similar in scope to iLovePDF/Smallpdf, but **everything runs on your computer**:
 
-- No uploads, cloud APIs, telemetry, analytics or network calls. Processing uses local libraries and locally installed programs only.
+- No uploads, cloud APIs, telemetry or analytics. Processing uses local libraries and locally installed programs only. The only network request is the optional update check against this project's GitHub Releases (see [Updates](#updates)).
 - Originals are never modified. Results go to a new file, either next to the original or in a folder you choose. Names never collide: `report_compressed.pdf`, then `report_compressed (1).pdf`, and so on.
 - Each job works in a private temp folder inside the app's data folder. Its files are moved to the destination only after it succeeds, so a cancelled or failed job leaves no partial output behind.
 
 ## Download
 
-**Download website: https://OWNER.github.io/REPO/** — always shows the newest version for Windows, macOS and Linux.
-You can also download from the [latest GitHub Release](https://github.com/OWNER/REPO/releases/latest). No Python is needed.
+**Download website: https://pusalabhuvansaikrishna.github.io/docuflow/** — always shows the newest version for Windows, macOS and Linux.
+You can also download from the [latest GitHub Release](https://github.com/pusalabhuvansaikrishna/docuflow/releases/latest). No Python is needed.
 
 | System | File | Minimum version |
 |---|---|---|
@@ -20,12 +20,16 @@ You can also download from the [latest GitHub Release](https://github.com/OWNER/
 
 The minimums come from the libraries. Qt 6 needs Windows 10 or later. The newest Qt, PyMuPDF and pikepdf releases have already dropped macOS 12/13, Intel Macs and older Linux, so the release builds pin the last versions that still support them (`requirements-release.txt`). Windows 7/8, 32-bit systems and Linux on ARM are not supported. `SHA256SUMS.txt` in each release lets you verify downloads.
 
-- **Windows:** run the setup `.exe`. It installs for your account without admin rights; you can choose "all users" instead. Uninstall it from *Apps & features*. Alternatively, extract the portable zip and run `Docuflow\Docuflow.exe`. The builds are not code-signed, so SmartScreen may warn you: click **More info → Run anyway**.
+- **Windows:** run the setup `.exe`. It installs for your account without admin rights; you can choose "all users" instead. Uninstall it from *Apps & features*. Alternatively, extract the portable zip and run `Docuflow\Docuflow.exe`. The release notes say whether that release's Windows files are code-signed. Unsigned builds may trigger a SmartScreen warning: click **More info → Run anyway**.
 - **macOS:** open the DMG and drag Docuflow into Applications. The app is not signed with a Developer ID and not notarized. On macOS 15 and later, open it once, then use **System Settings → Privacy & Security → Open Anyway**. On macOS 12–14, right-click it and choose **Open** the first time. You can also run `xattr -dr com.apple.quarantine /Applications/Docuflow.app`.
 - **Linux:**
   - **AppImage:** `chmod +x Docuflow-*.AppImage && ./Docuflow-*.AppImage`. It needs FUSE; without it, add `--appimage-extract-and-run`.
   - **Debian/Ubuntu:** `sudo apt install ./Docuflow-*-linux-x64.deb` gives you a menu entry and the `docuflow` command.
   - **Tarball:** extract it and run `./install.sh` for a per-user menu entry (`./install.sh --uninstall` removes it), or start `./Docuflow` directly. Minimal installs may need Qt's X11 libraries: `sudo apt install libxcb-cursor0 libxkbcommon-x11-0` or `sudo dnf install xcb-util-cursor libxkbcommon-x11`.
+
+### Updates
+
+Docuflow 1.1.0 and later update themselves. Once a day they ask GitHub whether a newer release of this project exists. You can turn this off, or check by hand, in **Settings → Updates**. **Update now** downloads the file that matches your installation (installer, portable zip, DMG, AppImage, `.deb` or tarball) from this repository's GitHub Releases only. It checks the file against the release's `SHA256SUMS.txt`, closes Docuflow, installs the new version in place and starts it again. The Debian package asks for your password. Other installs need no administrator rights, unless Docuflow was installed for all users. Nothing about you or your files is sent; the request only identifies itself as `Docuflow/<version>`. Version 1.0.0 has no updater, so install a newer version over it once. Details: [docs/RELEASING.md](docs/RELEASING.md#in-app-updates).
 
 ### Optional processing engines
 
@@ -118,7 +122,8 @@ docuflow/
   config/settings.py           JSON settings in the per-OS app data folder
   core/                        dependency_manager, process_manager (safe subprocess), job_queue
                                (executor, cancellation, staging), file_manager (naming, temp, collisions),
-                               validators (extension + magic-byte checks), operations (tool model), history
+                               validators (extension + magic-byte checks), operations (tool model), history,
+                               updater (GitHub release check, verified download, in-place update helpers)
   engines/                     pdf_engine (PyMuPDF, Ghostscript, Poppler), image_engine (Pillow),
                                office_engine (LibreOffice headless / MS Office COM on Windows), ocr_engine (Tesseract),
                                worker_main (out-of-process worker for Office COM and pdf2docx)

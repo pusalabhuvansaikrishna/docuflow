@@ -4,6 +4,8 @@
     python scripts/release_assets.py expected 1.2.3           list the file names a complete release contains
     python scripts/release_assets.py verify DIR 1.2.3         check that DIR holds exactly those files, each valid
     python scripts/release_assets.py checksums DIR            write DIR/SHA256SUMS.txt
+    python scripts/release_assets.py notes 1.2.3 --windows-signed true|false --out DIR
+                                                              render packaging/RELEASE_NOTES.md
 
 The version lives in one place, docuflow/__init__.py (__version__). Every installer name, the Windows
 installer metadata, the macOS Info.plist, the Debian package and the GitHub Release tag are derived from it.
@@ -130,6 +132,26 @@ def write_checksums(directory: Path) -> Path:
     return out
 
 
+WINDOWS_SIGNED_NOTE = (
+    "**Windows code signing**: `Docuflow.exe` and the installer are Authenticode-signed. Free code signing "
+    "provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). "
+    "Microsoft Defender SmartScreen can still warn while the certificate builds reputation: click "
+    "**More info → Run anyway**.")
+WINDOWS_UNSIGNED_NOTE = (
+    "**Windows code signing**: these Windows files are **not code-signed**, so Microsoft Defender SmartScreen may "
+    "show \"Windows protected your PC\": click **More info → Run anyway**.")
+
+
+def render_notes(version: str, windows_signed: bool, root: Path = ROOT) -> str:
+    """The release description. The signing sentence is chosen from what the build actually did."""
+    text = (root / "packaging" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    text = text.replace("{{windows_signing}}", WINDOWS_SIGNED_NOTE if windows_signed else WINDOWS_UNSIGNED_NOTE)
+    text = text.replace("{{version}}", check_version(version))
+    if "{{" in text:
+        raise SystemExit("RELEASE_NOTES.md has an unknown {{placeholder}}")
+    return text
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -144,6 +166,11 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--only", help="comma-separated asset keys to check (default: a complete release)")
     s = sub.add_parser("checksums")
     s.add_argument("dir", type=Path)
+    n = sub.add_parser("notes")
+    n.add_argument("version")
+    n.add_argument("--windows-signed", choices=["true", "false", ""], default="false",
+                   help="whether this build's Windows files were signed (empty = false)")
+    n.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
 
     if args.cmd == "version":
@@ -167,6 +194,10 @@ def main(argv: list[str] | None = None) -> int:
         if problems:
             return 1
         print(f"OK: {args.dir} contains a valid {'set' if only else 'complete release'} for {args.version}")
+    elif args.cmd == "notes":
+        out = args.out / f"{APP}-{args.version}-{NOTES_SUFFIX}"
+        out.write_text(render_notes(args.version, args.windows_signed == "true"), encoding="utf-8", newline="\n")
+        print(f"wrote {out}")
     elif args.cmd == "checksums":
         out = write_checksums(args.dir)
         print(out.read_text(encoding="utf-8"), end="")

@@ -1,8 +1,8 @@
 # Signature Studio
 
 Signature Studio creates handwritten signatures, stores them in a local library and places them on images
-and PDF pages. Like the rest of Docuflow, everything runs on your computer: no network calls, no paid APIs,
-no external signature services.
+and PDF pages. Everything runs on your computer: Signature Studio makes no network calls and uses no paid APIs or
+external signature services.
 
 > Signature artwork is a picture of handwriting for your own authorised use. It is **not** identity
 > verification and **not** a certified, cryptographic digital signature.

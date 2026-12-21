@@ -156,12 +156,34 @@ def test_checksums_format(tmp_path):
 
 
 def test_release_notes_template():
-    notes = (ROOT / "packaging" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
-    filled = notes.replace("{{version}}", "1.2.3")
+    filled = ra.render_notes("1.2.3", windows_signed=False)
     for key, name in ra.expected_names("1.2.3").items():
         if key != "notes":
             assert name in filled, name
     assert "{{" not in filled
+    # the signing sentence must match what the build did - never claim a signature that is not there
+    assert "**not code-signed**" in filled and "SignPath Foundation" not in filled
+    signed = ra.render_notes("1.2.3", windows_signed=True)
+    assert "Authenticode-signed" in signed and "not code-signed" not in signed
+    # macOS is not signed in either case
+    assert "not signed with an Apple Developer ID" in signed
+
+
+def test_release_notes_command(tmp_path):
+    assert ra.main(["notes", "1.2.3", "--windows-signed", "", "--out", str(tmp_path)]) == 0
+    text = (tmp_path / "Docuflow-1.2.3-release-notes.md").read_text(encoding="utf-8")
+    assert "not code-signed" in text
+
+
+def test_windows_signing_is_optional_and_pinned():
+    wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    steps = re.findall(r"uses: signpath/[^\n]+", wf)
+    assert len(steps) == 2 and all(re.search(r"@[0-9a-f]{40} ", s) for s in steps)
+    # every SignPath step runs only when signing is configured
+    blocks = re.findall(r"- name: [^\n]*\n(?:(?!      - ).*\n)*?        uses: signpath/", wf)
+    assert len(blocks) == 2
+    for block in blocks:
+        assert "if: steps.signing.outputs.enabled == 'true'" in block
 
 
 def test_build_site(tmp_path):

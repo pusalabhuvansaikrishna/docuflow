@@ -54,6 +54,15 @@ def _selftest() -> int:
     print(f"{len(registry.all())} tools registered")
     for t in deps().tools() + deps().packages():
         print(f"  {t.name:22} {t.status:10} {t.version:18} {t.path}")
+    # The updater needs a CA bundle (frozen builds cannot use the system's OpenSSL paths).
+    from docuflow.core import updater
+    try:
+        import certifi
+        updater.ssl_context()
+        print(f"updates: {updater.detect_install().label}, CA bundle {certifi.where()}")
+    except Exception as exc:
+        print(f"updates: CA bundle missing ({exc})")
+        return 1 if getattr(sys, "frozen", False) else 0
     return 0
 
 
@@ -109,6 +118,7 @@ def main() -> int:
         heartbeat.timeout.connect(lambda: None)
         heartbeat.start(300)
     window.show()
+    window.updates.startup()  # update result of a previous run + the optional daily update check
     code = app.exec()
     # Let background tasks (e.g. the engine scan started at launch) finish before Qt objects are
     # destroyed; a QThread destroyed while running aborts the process.

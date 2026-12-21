@@ -87,7 +87,7 @@ class Sidebar(QWidget):
 
         foot = QHBoxLayout()
         foot.setContentsMargins(6, 0, 0, 0)
-        info = label(f"v{__version__} · offline", "faint")
+        info = label(f"v{__version__}", "faint")
         foot.addWidget(info)
         foot.addStretch(1)
         self.theme_btn = tool_button("moon", "Toggle dark mode", 17, "muted")

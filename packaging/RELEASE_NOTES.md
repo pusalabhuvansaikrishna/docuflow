@@ -17,9 +17,8 @@
 
 - **Windows (installer)**: run `Docuflow-{{version}}-windows-x64-setup.exe`. It installs for your user account without administrator rights
   (you can choose "all users" instead), and adds Docuflow to the Start menu and to *Apps & features* for uninstalling.
-  The installer is **not code-signed**, so Microsoft Defender SmartScreen may show "Windows protected your PC":
-  click **More info → Run anyway**.
-- **Windows (portable)**: extract the zip anywhere and run `Docuflow\Docuflow.exe`. The same SmartScreen note applies.
+- **Windows (portable)**: extract the zip anywhere and run `Docuflow\Docuflow.exe`.
+- {{windows_signing}}
 - **macOS**: open the DMG and drag **Docuflow** into **Applications**. The app is **not signed with an Apple Developer ID and not
   notarized**, so macOS blocks the first start. On macOS 15 or later, try to open it once, then go to
   **System Settings → Privacy & Security → Open Anyway**. On macOS 12–14, right-click the app and choose **Open → Open**.
@@ -34,6 +33,14 @@
   `sudo dnf install xcb-util-cursor libxkbcommon-x11`.
 
 Settings, history and saved signatures are kept in your user data folder and survive upgrades and uninstalls.
+
+### Updating
+
+Docuflow 1.1.0 and later update themselves from this GitHub project: once a day they check for a new release (turn this
+off in **Settings → Updates**, or check by hand there). **Update now** downloads the file that matches your installation,
+verifies it against `SHA256SUMS.txt`, closes Docuflow, installs the new version in place and starts it again.
+The Debian package asks for your password to install the update; on other systems no administrator rights are needed
+unless Docuflow was installed for all users. Docuflow 1.0.0 has no updater: install a newer version over it once.
 
 ### Optional processing engines
 

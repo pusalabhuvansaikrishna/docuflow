@@ -30,6 +30,7 @@ def _form() -> QFormLayout:
 
 class SettingsPage(QWidget):
     rescan_requested = Signal()
+    check_updates_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -162,8 +163,33 @@ class SettingsPage(QWidget):
         r.addWidget(rescan)
         card.add(r)
         lay.addWidget(card)
+
+        # Updates
+        from docuflow import __version__
+        from docuflow.ui.updates import install_summary
+        card = Card("Updates")
+        card.add(label(f"Version {__version__} · {install_summary()}", wrap=True, selectable=True))
+        self.auto_update = QCheckBox("Check for updates automatically (at most once a day)")
+        self.auto_update.setChecked(bool(s.get("update_check")))
+        self.auto_update.toggled.connect(lambda v: s.set("update_check", v))
+        card.add(self.auto_update)
+        card.add(label("Update checks contact GitHub (api.github.com) to read the latest release of "
+                       "Docuflow. Nothing about you or your files is sent. Updates are downloaded only from the "
+                       "project's GitHub releases and verified with their published SHA-256 checksums.",
+                       "muted", wrap=True))
+        row = QHBoxLayout()
+        self.update_status = label("", "muted", wrap=True)
+        row.addWidget(self.update_status, 1)
+        check = button("Check for updates", "refresh")
+        check.clicked.connect(self.check_updates_requested.emit)
+        row.addWidget(check)
+        card.add(row)
+        lay.addWidget(card)
         lay.addStretch(1)
         self.refresh_placeholders()
+
+    def set_update_status(self, text: str):
+        self.update_status.setText(text)
 
     def showEvent(self, e):
         super().showEvent(e)

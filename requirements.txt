@@ -13,5 +13,7 @@ Pillow>=10.4
 python-docx>=1.1
 openpyxl>=3.1
 python-pptx>=1.0
+# TLS certificates for the update check against GitHub
+certifi>=2024.7
 # Microsoft Office automation (Windows only, optional engine)
 pywin32>=306; sys_platform == "win32"

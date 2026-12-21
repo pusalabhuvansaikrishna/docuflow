@@ -29,6 +29,7 @@ from docuflow.ui.signature.generator_page import GeneratorPage
 from docuflow.ui.signature.image_page import ImageSignPage
 from docuflow.ui.signature.library_page import LibraryPage
 from docuflow.ui.signature.pdf_page import PdfSignPage
+from docuflow.ui.updates import UpdateController
 from docuflow.ui.workers import active_runners, run_task
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,9 @@ class MainWindow(QMainWindow):
         self._add("recent", self.recent)
         self.settings_page = SettingsPage()
         self.settings_page.rescan_requested.connect(self.rescan)
+        self.updates = UpdateController(self)
+        self.settings_page.check_updates_requested.connect(lambda: self.updates.check(manual=True))
+        self.updates.status_changed.connect(self.settings_page.set_update_status)
         self._add("settings", self.settings_page)
         self.deps_page = DependencyStatusPage()
         self.deps_page.rescan_requested.connect(self.rescan)

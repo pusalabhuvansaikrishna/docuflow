@@ -64,7 +64,12 @@ jobs:
     name: Windows x64
     needs: version
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read   # SignPath reads this job's details and downloads the unsigned artifact
+    outputs:
+      signed: ${{ steps.signing.outputs.enabled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,13 +77,94 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Build (PyInstaller, portable zip, Inno Setup installer)
+      - name: Build (PyInstaller)
         shell: pwsh
         run: |
           python -m venv .venv
           .venv\Scripts\python.exe -m pip install --upgrade pip
           .venv\Scripts\python.exe -m pip install -r requirements-release.txt
-          ./build.ps1 -Zip -Installer -RepoUrl "${{ github.server_url }}/${{ github.repository }}"
+          ./build.ps1
+      # Code signing through SignPath (https://signpath.org). Active only when the repository has the
+      # secret SIGNPATH_API_TOKEN and the variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and
+      # SIGNPATH_SIGNING_POLICY_SLUG (see docs/RELEASING.md). Without them the build is unsigned and says so.
+      - name: Check code-signing configuration
+        id: signing
+        shell: pwsh
+        env:
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: |
+          if ($env:HAS_TOKEN -eq 'true' -and $env:ORGANIZATION -and $env:PROJECT -and $env:POLICY) {
+            "enabled=true" >> $env:GITHUB_OUTPUT; Write-Host "SignPath signing is configured"
+          } else {
+            "enabled=false" >> $env:GITHUB_OUTPUT
+            Write-Host "::notice::SignPath is not configured; the Windows files will be unsigned"
+          }
+      - name: Upload Docuflow.exe for signing
+        id: unsigned-exe
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-exe
+          path: dist/Docuflow/Docuflow.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign Docuflow.exe (SignPath)
+        if: steps.signing.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-exe
+      - name: Use the signed Docuflow.exe
+        if: steps.signing.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature signed-exe\Docuflow.exe
+          if ($sig.Status -ne 'Valid') { throw "Signed Docuflow.exe has signature status $($sig.Status)" }
+          Copy-Item signed-exe\Docuflow.exe dist\Docuflow\Docuflow.exe -Force
+          Write-Host "Docuflow.exe signed by $($sig.SignerCertificate.Subject)"
+      - name: Package (portable zip, Inno Setup installer)
+        shell: pwsh
+        run: ./build.ps1 -PackageOnly -Zip -Installer -RepoUrl "${{ github.server_url }}/${{ github.repository }}"
+      - name: Upload the installer for signing
+        id: unsigned-setup
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-setup
+          path: dist/Docuflow-*-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign the installer (SignPath)
+        if: steps.signing.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-setup
+      - name: Use the signed installer
+        if: steps.signing.outputs.enabled == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $name = "Docuflow-$env:VERSION-windows-x64-setup.exe"
+          $sig = Get-AuthenticodeSignature "signed-setup\$name"
+          if ($sig.Status -ne 'Valid') { throw "Signed installer has signature status $($sig.Status)" }
+          Copy-Item "signed-setup\$name" "dist\$name" -Force
       - name: Test the installer (silent install, self-test, uninstall)
         shell: pwsh
         env:
@@ -102,6 +188,18 @@ jobs:
           Write-Host "Installer OK: installs, runs and uninstalls"
       - name: Validate files
         run: python scripts/release_assets.py verify dist "${{ needs.version.outputs.version }}" --only "windows-setup,windows-portable"
+      - name: Report signatures
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SIGNING: ${{ steps.signing.outputs.enabled }}
+        run: |
+          $files = @("dist\Docuflow\Docuflow.exe", "dist\Docuflow-$env:VERSION-windows-x64-setup.exe")
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f
+            Write-Host "$f : $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($env:SIGNING -eq 'true' -and $sig.Status -ne 'Valid') { throw "$f is not validly signed" }
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
@@ -258,8 +356,9 @@ jobs:
           path: release
           merge-multiple: true
       - name: Release notes
-        run: |
-          sed "s/{{version}}/$VERSION/g" packaging/RELEASE_NOTES.md > "release/Docuflow-$VERSION-release-notes.md"
+        env:
+          WINDOWS_SIGNED: ${{ needs.windows.outputs.signed }}
+        run: python3 scripts/release_assets.py notes "$VERSION" --windows-signed "$WINDOWS_SIGNED" --out release
       - name: Validate the complete set of files
         run: |
           ls -la release

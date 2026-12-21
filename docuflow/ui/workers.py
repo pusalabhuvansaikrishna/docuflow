@@ -127,6 +127,11 @@ def run_task(fn: Callable[[], Any], on_done: Callable[[Any], None] | None = None
         t.succeeded.connect(on_done)
     if on_error:
         t.failed.connect(on_error)
+    return start_task(t)
+
+
+def start_task(t: TaskThread) -> TaskThread:
+    """Start a (possibly customised) TaskThread and keep it alive until it has finished."""
     _tasks.add(t)
     t.finished.connect(lambda: _tasks.discard(t))
     t.start()

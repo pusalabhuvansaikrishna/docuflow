@@ -16,6 +16,8 @@
       -Zip           also writes dist\Docuflow-<version>-windows-x64-portable.zip
       -Installer     also writes dist\Docuflow-<version>-windows-x64-setup.exe (needs Inno Setup 6:
                      winget install JRSoftware.InnoSetup - it is preinstalled on GitHub's Windows runners)
+      -PackageOnly   skip PyInstaller and package the existing dist\Docuflow (used by the release workflow
+                     to sign Docuflow.exe between building and packaging)
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\build.ps1
@@ -26,6 +28,7 @@ param(
     [switch]$BundleTools,
     [switch]$Zip,
     [switch]$Installer,
+    [switch]$PackageOnly,
     [string]$RepoUrl = ""   # optional, shown in "Apps & features" (e.g. https://github.com/<owner>/<repo>)
 )
 
@@ -55,19 +58,23 @@ if ($Installer) {
     if (-not $iscc) { throw "Inno Setup 6 not found (needed for -Installer). Install it: winget install JRSoftware.InnoSetup" }
 }
 
-Write-Host "==> Ensuring build dependencies" -ForegroundColor Cyan
-& $py -m pip install --disable-pip-version-check -q -r requirements-dev.txt
-if ($LASTEXITCODE -ne 0) { throw "pip install failed." }
-
-Write-Host "==> Rendering application icon" -ForegroundColor Cyan
-& $py scripts\make_icon.py
-if ($LASTEXITCODE -ne 0) { throw "Icon generation failed." }
-
-Write-Host "==> Running PyInstaller" -ForegroundColor Cyan
-& $py -m PyInstaller --noconfirm --clean docuflow.spec
-if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
-
 $dist = Join-Path $PSScriptRoot "dist\Docuflow"
+if ($PackageOnly) {
+    if (-not (Test-Path (Join-Path $dist "Docuflow.exe"))) { throw "-PackageOnly needs an existing build in dist\Docuflow." }
+    if ($BundleTools) { throw "-BundleTools cannot be combined with -PackageOnly." }
+} else {
+    Write-Host "==> Ensuring build dependencies" -ForegroundColor Cyan
+    & $py -m pip install --disable-pip-version-check -q -r requirements-dev.txt
+    if ($LASTEXITCODE -ne 0) { throw "pip install failed." }
+
+    Write-Host "==> Rendering application icon" -ForegroundColor Cyan
+    & $py scripts\make_icon.py
+    if ($LASTEXITCODE -ne 0) { throw "Icon generation failed." }
+
+    Write-Host "==> Running PyInstaller" -ForegroundColor Cyan
+    & $py -m PyInstaller --noconfirm --clean docuflow.spec
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
+}
 
 if ($BundleTools) {
     Write-Host "==> Bundling detected engines into vendor\" -ForegroundColor Cyan

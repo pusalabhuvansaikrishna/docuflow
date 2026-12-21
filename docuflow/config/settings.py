@@ -78,6 +78,10 @@ DEFAULTS: dict[str, Any] = {
     "office_engine": "auto",               # auto | libreoffice | msoffice
     "tool_paths": {},                      # user overrides: {"ghostscript": "C:/.../gswin64c.exe", ...}
     "window_geometry": None,
+    "update_check": True,                  # look for a new GitHub release at most once a day
+    "update_last_check": 0.0,              # unix time of the last automatic check
+    "update_skipped_version": "",          # "Skip this version" in the update dialog
+    "update_pending": "",                  # version being installed; checked at the next start
 }
 
 

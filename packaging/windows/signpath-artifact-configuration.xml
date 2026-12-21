@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for Docuflow (paste it into the SignPath project, see docs/RELEASING.md).
+  The release workflow submits two signing requests. Each GitHub artifact arrives as a zip that holds exactly one
+  Windows executable: first dist/Docuflow/Docuflow.exe, then Docuflow-<version>-windows-x64-setup.exe.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="*.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
