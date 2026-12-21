@@ -3,6 +3,8 @@
   "use strict";
   var R = window.DocuflowReleases;
   var OS_NAMES = { windows: "Windows", macos: "macOS", linux: "Linux" };
+  var OSES = ["windows", "macos", "linux"];
+  var DOWNLOAD_ICON = "M12 3v12m0 0 5-5m-5 5-5-5M4 19h16";
 
   function $(sel, root) {
     return (root || document).querySelector(sel);
@@ -18,6 +20,17 @@
       if (c) node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
     });
     return node;
+  }
+  function icon(path) {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "ico");
+    svg.setAttribute("aria-hidden", "true");
+    var p = document.createElementNS(ns, "path");
+    p.setAttribute("d", path);
+    svg.appendChild(p);
+    return svg;
   }
   function meta(name) {
     var m = document.querySelector('meta[name="' + name + '"]');
@@ -50,9 +63,9 @@
 
   // ---- release notes: GitHub's rendered HTML, reduced to a small safe subset -------------------
   var ALLOWED = {
-    P: [], BR: [], HR: [], H1: [], H2: [], H3: [], H4: [], H5: [], H6: [], UL: [], OL: [], LI: [],
-    STRONG: [], B: [], EM: [], I: [], CODE: [], PRE: [], BLOCKQUOTE: [], A: ["href"], DEL: [],
-    TABLE: [], THEAD: [], TBODY: [], TR: [], TH: [], TD: [], DETAILS: [], SUMMARY: [],
+    P: 1, BR: 1, HR: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1,
+    STRONG: 1, B: 1, EM: 1, I: 1, CODE: 1, PRE: 1, BLOCKQUOTE: 1, A: 1, DEL: 1,
+    TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TH: 1, TD: 1, DETAILS: 1, SUMMARY: 1,
   };
   var DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, FORM: 1, INPUT: 1, BUTTON: 1, TEMPLATE: 1, SVG: 1, MATH: 1 };
 
@@ -88,57 +101,116 @@
     return out;
   }
 
-  // ---- rendering ---------------------------------------------------------------------------------
-  function downloadButton(asset, primary) {
+  // ---- download tiles ---------------------------------------------------------------------------
+  function describe(asset) {
     var size = R.formatSize(asset.size);
-    var text = asset.os === "macos" ? asset.archLabel : asset.label;
-    return el(
-      "a",
-      {
-        className: "btn " + (primary ? "btn-primary" : "btn-ghost") + " btn-download",
-        href: asset.url,
-        "data-asset": asset.name,
-        title: asset.name,
-      },
-      [
-        el("span", { className: "btn-main", text: text }),
-        el("span", { className: "btn-sub", text: asset.format + (size ? " · " + size : "") }),
-      ]
-    );
+    return asset.format + (size ? " · " + size : "");
   }
 
-  function renderPlatforms(release, detected) {
-    ["windows", "macos", "linux"].forEach(function (os) {
-      var card = $("#platform-" + os);
-      var box = $("[data-downloads]", card);
-      box.textContent = "";
-      card.classList.toggle("detected", os === detected);
-      $(".badge", card).hidden = os !== detected;
-      var assets = release ? release.platforms[os] : [];
-      if (!assets.length) {
-        box.appendChild(
-          el("p", { className: "muted small" }, [
-            release ? "No " + OS_NAMES[os] + " download in this release. " : "Downloads are not available right now. ",
-            releasesUrl ? el("a", { href: releasesUrl, rel: "noopener", text: "See all releases" }) : null,
-          ])
-        );
-        card.classList.add("empty");
+  function primaryButton(asset, text) {
+    return el("a", { className: "btn btn-primary btn-block", href: asset.url, "data-asset": asset.name, title: asset.name }, [
+      icon(DOWNLOAD_ICON),
+      el("span", { text: text }),
+    ]);
+  }
+
+  function altLinks(prefix, assets) {
+    if (!assets.length) return null;
+    var p = el("p", { className: "alt" }, [prefix]);
+    assets.forEach(function (a, i) {
+      if (i) p.appendChild(document.createTextNode(" · "));
+      p.appendChild(el("a", { href: a.url, "data-asset": a.name, title: a.name, text: a.label + " " + describe(a) }));
+    });
+    return p;
+  }
+
+  function renderTile(os, release, macArch) {
+    var box = $("[data-actions]", $("#tile-" + os));
+    box.textContent = "";
+    var assets = release ? release.platforms[os] : [];
+    if (!assets.length) {
+      box.appendChild(el("span", { className: "btn btn-block is-disabled", "aria-disabled": "true", text: release ? "Not in this release" : "Coming soon" }));
+      if (releasesUrl) box.appendChild(el("p", { className: "alt" }, [el("a", { href: releasesUrl, rel: "noopener", text: "See all releases on GitHub" })]));
+      return;
+    }
+    if (os === "macos") {
+      var dmgs = assets.filter(function (a) { return a.kind === "dmg"; });
+      if (dmgs.length > 1) {
+        var two = el("div", { className: "btn-two" });
+        dmgs.forEach(function (a) {
+          var preferred = !macArch || a.arch === macArch;
+          two.appendChild(
+            el("a", { className: "btn " + (preferred ? "btn-primary" : "btn-ghost"), href: a.url, "data-asset": a.name, title: a.name }, [
+              el("span", { text: a.archLabel }),
+              el("span", { className: "btn-meta", text: describe(a) }),
+            ])
+          );
+        });
+        box.appendChild(two);
+        box.appendChild(el("p", { className: "alt" }, ["Apple Silicon = M1 or newer. ", el("a", { href: "#install", text: "Which Mac do I have?" })]));
         return;
       }
-      card.classList.remove("empty");
-      assets.forEach(function (a, i) {
-        // macOS: both architectures are primary choices; elsewhere the first format is the recommended one.
-        box.appendChild(downloadButton(a, os === "macos" ? a.kind === "dmg" && i < 2 : i === 0));
-      });
+      var only = dmgs[0] || assets[0];
+      box.appendChild(primaryButton(only, "Download for macOS"));
+      box.appendChild(el("p", { className: "alt", text: only.archLabel + " · " + describe(only) }));
+      return;
+    }
+    var main = assets[0];
+    box.appendChild(primaryButton(main, "Download for " + OS_NAMES[os]));
+    var sameName = main.format.replace(/^\./, "").toLowerCase() === main.label.toLowerCase();
+    box.appendChild(el("p", { className: "alt", text: (sameName ? "" : main.label + " · ") + describe(main) }));
+    var rest = assets.slice(1);
+    if (rest.length) box.appendChild(altLinks("Also: ", rest));
+  }
+
+  function markDetected(detected) {
+    OSES.forEach(function (os) {
+      var tile = $("#tile-" + os);
+      tile.classList.toggle("detected", os === detected);
+      $(".tile-badge", tile).hidden = os !== detected;
     });
   }
 
+  // ---- hero / CTA -------------------------------------------------------------------------------
+  function setMainButtons(release, detected, macArch) {
+    var desktop = detected && OS_NAMES[detected];
+    var asset = null;
+    if (release && desktop && (detected !== "macos" || macArch)) {
+      asset = R.primaryAsset(release, detected, detected === "macos" ? macArch : null);
+    }
+    var href, label, note;
+    if (asset) {
+      href = asset.url;
+      label = "Download for " + OS_NAMES[detected] + (detected === "macos" ? " (" + asset.archLabel + ")" : "");
+      note = "Version " + release.version + " · " + asset.label + " " + describe(asset);
+    } else if (release && desktop && release.platforms[detected].length) {
+      href = "#tile-" + detected; // macOS without a known chip: let the visitor pick
+      label = "Download for " + OS_NAMES[detected];
+      note = "Version " + release.version + " · Free";
+    } else {
+      href = "#download";
+      label = "Download Docuflow";
+      note = release ? "Version " + release.version + " · Windows, macOS and Linux" : "Free · Windows, macOS and Linux";
+    }
+    if (detected === "mobile") note = "Docuflow is a desktop app. Open this page on your computer to install it.";
+    [["#hero-download", "#hero-download-label"], ["#cta-download", "#cta-label"]].forEach(function (pair) {
+      var link = $(pair[0]);
+      if (!link) return;
+      link.href = href;
+      if (asset) link.setAttribute("data-asset", asset.name);
+      $(pair[1]).textContent = label;
+    });
+    $("#hero-note").textContent = note;
+    $("#hero-version").textContent = release ? "Version " + release.version + " is available" : "Free desktop app";
+  }
+
+  // ---- release section ----------------------------------------------------------------------------
   function renderRelease(release) {
     $("#release-version").textContent = release.name === release.tag ? "Docuflow " + release.version : release.name;
     $("#release-date").textContent = release.publishedAt ? "Published " + R.formatDate(release.publishedAt) : "";
     var plats = $("#release-platforms");
     plats.textContent = "";
-    ["windows", "macos", "linux"].forEach(function (os) {
+    OSES.forEach(function (os) {
       if (release.platforms[os].length) plats.appendChild(el("span", { className: "chip", text: OS_NAMES[os] }));
     });
     if (release.url) $("#release-link").href = release.url;
@@ -153,37 +225,23 @@
     }
   }
 
-  function setHero(release, detected, macArch) {
-    var link = $("#hero-download");
-    var label = $("#hero-download-label");
-    $("#hero-version").textContent = release ? "Version " + release.version : "Download from GitHub Releases";
-    var asset = release && (detected === "windows" || detected === "linux" || (detected === "macos" && macArch))
-      ? R.primaryAsset(release, detected, detected === "macos" ? macArch : null)
-      : null;
-    if (asset) {
-      link.href = asset.url;
-      label.textContent = "Download for " + OS_NAMES[detected] + (detected === "macos" ? " (" + asset.archLabel + ")" : "");
-      $("#hero-note").textContent = asset.label + " " + asset.format + (asset.size ? " · " + R.formatSize(asset.size) : "") + " · other systems below";
-    } else {
-      var known = release && detected && OS_NAMES[detected];
-      link.href = known ? "#platform-" + detected : "#download";
-      label.textContent = known ? "Download for " + OS_NAMES[detected] : "Download Docuflow";
-    }
+  function setReleasePlaceholder(title, message) {
+    $("#release-version").textContent = title;
+    var notes = $("#release-notes");
+    notes.textContent = "";
+    notes.appendChild(el("p", { className: "muted" }, message));
   }
 
-  function status(text, kind) {
+  function status(parts, isError) {
     var s = $("#download-status");
     s.textContent = "";
-    s.className = kind === "error" ? "status-error" : "muted";
-    if (typeof text === "string") s.textContent = text;
-    else s.appendChild(text);
+    s.className = isError ? "status-error" : "muted";
+    parts.forEach(function (p) {
+      if (p) s.appendChild(typeof p === "string" ? document.createTextNode(p) : p);
+    });
   }
-
-  function errorMessage(message) {
-    return el("span", {}, [
-      message + " ",
-      releasesUrl ? el("a", { href: releasesUrl, rel: "noopener", text: "Open GitHub Releases" }) : null,
-    ]);
+  function releasesLink(text) {
+    return releasesUrl ? el("a", { href: releasesUrl, rel: "noopener", text: text || "GitHub Releases" }) : null;
   }
 
   // Chromium on macOS can tell Apple Silicon from Intel; other browsers can't, so we don't guess.
@@ -208,16 +266,23 @@
     }
   }
 
+  function render(release, detected, macArch) {
+    OSES.forEach(function (os) {
+      renderTile(os, release, macArch);
+    });
+    setMainButtons(release && release.assetCount ? release : null, detected, macArch);
+  }
+
   function start() {
     fixLinks();
     var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform;
     var detected = R.detectOS(navigator.userAgent, platform);
-    if (detected === "mobile") $("#hero-note").textContent = "Docuflow is a desktop app for Windows, macOS and Linux. Open this page on your computer to install it.";
+    markDetected(detected);
 
     if (!repo) {
-      status(errorMessage("This page could not determine which GitHub repository to use."), "error");
-      renderPlatforms(null, detected);
-      setHero(null, detected, null);
+      status(["Downloads can't be listed here. ", releasesLink("Open GitHub Releases")], true);
+      render(null, detected, null);
+      setReleasePlaceholder("Unavailable", ["The release notes could not be loaded."]);
       return;
     }
 
@@ -229,25 +294,18 @@
       var macArch = results[1];
       var release = result.release || null;
       if (result.status === "none") {
-        status(errorMessage("No version has been published yet. Check back soon."), "error");
-        $("#release-version").textContent = "No release yet";
-        $("#release-notes").textContent = "";
-        $("#release-notes").appendChild(el("p", { className: "muted", text: "Release notes appear here when the first version is published." }));
+        status(["The first version is on its way. ", releasesLink("Watch releases on GitHub")], false);
+        setReleasePlaceholder("Coming soon", ["Release notes appear here when the first version is published."]);
       } else if (result.status === "error") {
-        status(errorMessage(result.message + (release ? " Showing the last known release." : "")), "error");
-        if (!release) {
-          $("#release-version").textContent = "Unavailable";
-          $("#release-notes").textContent = "";
-          $("#release-notes").appendChild(el("p", { className: "muted" }, [errorMessage("The release notes could not be loaded.")]));
-        }
+        status([result.message + (release ? " Showing the last known version. " : " "), releasesLink("Open GitHub Releases")], true);
+        if (!release) setReleasePlaceholder("Unavailable", ["The release notes could not be loaded. ", releasesLink("See them on GitHub")]);
       } else if (!release.assetCount) {
-        status(errorMessage("Version " + release.version + " has no downloadable files yet."), "error");
+        status(["Version " + release.version + " has no downloads yet. ", releasesLink("See GitHub Releases")], true);
       } else {
-        status("Version " + release.version + (release.publishedAt ? " · " + R.formatDate(release.publishedAt) : ""));
+        status(["Version " + release.version + (release.publishedAt ? " · released " + R.formatDate(release.publishedAt) : "") + " · free"], false);
       }
-      renderPlatforms(release, detected);
+      render(release, detected, macArch);
       if (release) renderRelease(release);
-      setHero(release && release.assetCount ? release : null, detected, macArch);
     });
   }
 
