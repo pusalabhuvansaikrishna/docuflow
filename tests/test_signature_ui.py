@@ -5,7 +5,7 @@ import time
 import pymupdf
 import pytest
 from PIL import Image
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -15,9 +15,15 @@ from tests import samples
 @pytest.fixture(scope="module")
 def app():
     a = QApplication.instance() or QApplication([])
+    from docuflow.core.dependency_manager import deps
+    deps().scan()  # otherwise MainWindow starts the scan in a background thread
     from docuflow.ui.theme import theme
     theme().apply("light")
-    return a
+    yield a
+    from docuflow.ui.workers import wait_for_tasks
+    assert wait_for_tasks(30000), "background tasks still running after the tests"
+    QApplication.clipboard().clear()  # Qt's offscreen clipboard crashes at exit if it still owns data
+    QApplication.processEvents()
 
 
 @pytest.fixture
@@ -34,7 +40,15 @@ def window(app, tmp_path):
     w.show()
     QApplication.processEvents()
     yield w
+    from docuflow.ui.workers import wait_for_tasks
+    w.sig_pdf.stop_thumbnails()
+    wait_for_tasks(30000)
     w.close()
+    # Delete the window now, while QApplication is alive; leaving Qt objects (graphics scenes and
+    # their items) for Python's interpreter shutdown can crash on Linux.
+    w.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    QApplication.processEvents()
 
 
 def wait_until(app, cond, timeout=60):

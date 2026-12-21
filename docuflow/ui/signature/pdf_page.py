@@ -6,7 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
-    QFileDialog, QGraphicsPixmapItem, QGraphicsRectItem, QInputDialog, QListView, QListWidget, QListWidgetItem, QMenu,
+    QApplication, QFileDialog, QGraphicsPixmapItem, QGraphicsRectItem, QInputDialog, QListView, QListWidget, QListWidgetItem,
+    QMenu,
     QSpinBox, QTabWidget,
 )
 
@@ -61,6 +62,9 @@ class PdfSignPage(PlacementPage):
                          "Place saved signatures on any page, adjust size, angle and opacity, then export a new PDF. "
                          "Page size, content and order are preserved; the original file is never modified.",
                          "signature")
+        app = QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self.stop_thumbnails)
         self._rerender = QTimer(self)
         self._rerender.setSingleShot(True)
         self._rerender.setInterval(220)
@@ -193,10 +197,14 @@ class PdfSignPage(PlacementPage):
             return
         self.run_busy(lambda: _open_info(path), lambda sizes: self._opened(path, sizes), "Opening the PDF")
 
-    def _opened(self, path: Path, sizes):
+    def stop_thumbnails(self):
+        """Stop the page-thumbnail thread (also on app quit: a running QThread must not be destroyed)."""
         if self._thumbs:
             self._thumbs.stop()
             self._thumbs.wait(3000)
+
+    def _opened(self, path: Path, sizes):
+        self.stop_thumbnails()
         self.source = path
         self.sizes = sizes
         self.doc.reset()

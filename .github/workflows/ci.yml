@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-22.04, macos-14]
+        os: [windows-2022, ubuntu-22.04, macos-15]
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONWARNINGS: ignore::FutureWarning
@@ -71,4 +71,22 @@ jobs:
         run: python app.py --selftest
 
       - name: Run tests
-        run: python -m pytest tests -q -p no:cacheprovider -W ignore::FutureWarning
+        run: python -m pytest tests -q -p no:cacheprovider -W ignore::FutureWarning --junitxml=test-report.xml
+
+      - name: Report failed tests as annotations
+        if: failure()
+        shell: python
+        run: |
+          import os, xml.etree.ElementTree as ET
+          if not os.path.exists("test-report.xml"):
+              print("::error::pytest crashed before writing a report (see the Run tests log)")
+              raise SystemExit
+          for case in ET.parse("test-report.xml").iter("testcase"):
+              for kind in ("failure", "error"):
+                  node = case.find(kind)
+                  if node is None:
+                      continue
+                  name = f"{case.get('classname')}::{case.get('name')}"
+                  text = ((node.get("message") or "") + "\n" + (node.text or "")).strip()
+                  text = text[-1500:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+                  print(f"::error title={kind}: {name}::{text}")

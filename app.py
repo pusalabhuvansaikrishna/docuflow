@@ -109,7 +109,12 @@ def main() -> int:
         heartbeat.timeout.connect(lambda: None)
         heartbeat.start(300)
     window.show()
-    return app.exec()
+    code = app.exec()
+    # Let background tasks (e.g. the engine scan started at launch) finish before Qt objects are
+    # destroyed; a QThread destroyed while running aborts the process.
+    from docuflow.ui.workers import wait_for_tasks
+    wait_for_tasks()
+    return code
 
 
 if __name__ == "__main__":

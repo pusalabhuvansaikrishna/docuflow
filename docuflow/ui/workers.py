@@ -107,6 +107,19 @@ class TaskThread(QThread):
             self.succeeded.emit(result)
 
 
+def wait_for_tasks(timeout_ms: int = 10000) -> bool:
+    """Block until background tasks finish (called before the app exits: destroying a running
+    QThread aborts the process). Returns False if a task was still running after the timeout."""
+    import time
+    deadline = time.monotonic() + timeout_ms / 1000
+    for t in list(_tasks):
+        remaining = max(0, int((deadline - time.monotonic()) * 1000))
+        if not t.wait(remaining):
+            log.warning("background task still running at exit")
+            return False
+    return True
+
+
 def run_task(fn: Callable[[], Any], on_done: Callable[[Any], None] | None = None,
              on_error: Callable[[str], None] | None = None) -> TaskThread:
     t = TaskThread(fn)
