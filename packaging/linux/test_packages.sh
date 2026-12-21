@@ -10,15 +10,15 @@
 set -euo pipefail
 DIST="${1:?usage: test_packages.sh DIST_DIR VERSION}"
 VERSION="${2:?usage: test_packages.sh DIST_DIR VERSION}"
-NAME="Docuflow-$VERSION-linux-x64"
+PKG="Docuflow-$VERSION-linux-x64"
 export DEBIAN_FRONTEND=noninteractive QT_QPA_PLATFORM=offscreen
-. /etc/os-release
-echo "== $PRETTY_NAME"
+DISTRO="$(. /etc/os-release && echo "$PRETTY_NAME")"  # subshell: os-release defines NAME, VERSION, ...
+echo "== $DISTRO"
 
 WORK="$(mktemp -d)"
-cp "$DIST/$NAME.deb" "$DIST/$NAME.AppImage" "$DIST/$NAME.tar.gz" "$WORK/"
+cp "$DIST/$PKG.deb" "$DIST/$PKG.AppImage" "$DIST/$PKG.tar.gz" "$WORK/"
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends "$WORK/$NAME.deb" >/dev/null
+apt-get install -y -qq --no-install-recommends "$WORK/$PKG.deb" >/dev/null
 echo "installed: $(dpkg-query -W -f '${Package} ${Version}' docuflow)"
 
 test -x /usr/bin/docuflow
@@ -42,13 +42,13 @@ QT_QPA_PLATFORM=xcb timeout 20 xvfb-run -a docuflow || rc=$?
 echo "GUI started and kept running"
 
 echo "-- AppImage self-test"
-chmod +x "$WORK/$NAME.AppImage"
-(cd "$WORK" && "./$NAME.AppImage" --appimage-extract-and-run --selftest)
+chmod +x "$WORK/$PKG.AppImage"
+(cd "$WORK" && "./$PKG.AppImage" --appimage-extract-and-run --selftest)
 
 echo "-- tarball self-test"
-tar -xzf "$WORK/$NAME.tar.gz" -C "$WORK"
-"$WORK/$NAME/Docuflow" --selftest
+tar -xzf "$WORK/$PKG.tar.gz" -C "$WORK"
+"$WORK/$PKG/Docuflow" --selftest
 
 apt-get remove -y -qq docuflow >/dev/null
 test ! -e /usr/bin/docuflow
-echo "OK: $PRETTY_NAME"
+echo "OK: $DISTRO"
