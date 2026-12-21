@@ -109,8 +109,7 @@ How it works (`.github/workflows/release.yml`, job *Windows x64*):
 One-time setup:
 
 1. **Licence.** SignPath Foundation only signs projects with an OSI-approved open-source licence and no proprietary
-   components. The repository needs a `LICENSE` file first. Docuflow bundles PyMuPDF (AGPL-3.0), so AGPL-3.0 is the
-   natural choice.
+   components. Docuflow is AGPL-3.0 (`LICENSE`, matching the bundled PyMuPDF).
 2. **Apply** at <https://signpath.org/apply> with the repository URL. The Foundation also requires a *code signing
    policy* on the project page, for example a README section that names the team members who approve releases. They
    describe what is needed during the review.

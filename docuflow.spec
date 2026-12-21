@@ -19,7 +19,7 @@ a = Analysis(
     ["app.py"],
     pathex=["."],
     binaries=[],
-    datas=[("docuflow/assets/icons/app.png", "docuflow/assets/icons")],
+    datas=[("docuflow/assets/icons/app.png", "docuflow/assets/icons"), ("LICENSE", ".")],
     hiddenimports=hidden,
     excludes=["tkinter", "matplotlib", "IPython", "pytest", "PyInstaller", "pymupdf4llm", "pymupdf_layout",
               "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore", "PySide6.QtQuick",

@@ -167,3 +167,7 @@ Saved signatures are stored as one JSON file each in the `signatures/` subfolder
 | Linux | `$XDG_DATA_HOME/docuflow/` (default `~/.local/share/docuflow/`) |
 
 Override the location with the `DOCUFLOW_HOME` environment variable. The default output folder is `Documents/Docuflow Output`; you can change it in Settings.
+
+## License
+
+Docuflow is free software under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)). You may use, study, share and modify it. If you distribute it, or offer a modified version to users over a network, you must make the corresponding source code available under the same licence. Docuflow bundles PyMuPDF, which is also AGPL-3.0. The other bundled libraries (Qt/PySide6 under LGPL-3.0, pikepdf under MPL-2.0, Pillow, OpenCV, NumPy, lxml and others) keep their own licences.
