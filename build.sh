@@ -36,6 +36,17 @@ else
   BIN=dist/Docuflow/Docuflow
 fi
 
+if [ "$OS" != Darwin ]; then
+  # Use the desktop's own font, graphics, X11/Wayland and D-Bus libraries instead of copies from the build
+  # machine (the same rule as the AppImage excludelist): an old bundled fontconfig or X11 library can crash
+  # on newer distributions. The .deb declares them as dependencies; every Linux desktop has them.
+  echo "==> Removing bundled system libraries"
+  find dist/Docuflow/_internal -maxdepth 1 -type f \( -name 'libfontconfig.so*' -o -name 'libfreetype.so*' \
+    -o -name 'libdbus-1.so*' -o -name 'libxkbcommon*.so*' -o -name 'libX11*.so*' -o -name 'libxcb*.so*' \
+    -o -name 'libGL*.so*' -o -name 'libEGL*.so*' -o -name 'libOpenGL.so*' -o -name 'libdrm.so*' -o -name 'libgbm.so*' \
+    -o -name 'libwayland-*.so*' \) -print -delete
+fi
+
 echo "==> Self-test of the built application"
 QT_QPA_PLATFORM=offscreen "$BIN" --selftest
 

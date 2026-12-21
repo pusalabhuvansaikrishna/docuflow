@@ -213,14 +213,14 @@ jobs:
       - name: Test on clean distributions (install .deb, run AppImage and tarball)
         run: |
           failed=0
-          for image in ubuntu:20.04 ubuntu:22.04 ubuntu:24.04 debian:11 debian:12; do
+          for image in ubuntu:20.04 ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
             echo "::group::$image"
             if docker run --rm -v "$PWD:/src:ro" "$image" bash /src/packaging/linux/test_packages.sh /src/dist "$VERSION" > "test-$image.log" 2>&1; then
               cat "test-$image.log"
             else
               cat "test-$image.log"; failed=1
               # Public annotation with the end of the log (readable without signing in)
-              tail -n 25 "test-$image.log" | sed 's/%/%25/g' | awk -v img="$image" 'BEGIN{ORS="%0A"; printf "::error title=Linux package test failed on %s::", img} {print} END{printf "\n"}'
+              tail -n 45 "test-$image.log" | sed 's/%/%25/g' | awk -v img="$image" 'BEGIN{ORS="%0A"; printf "::error title=Linux package test failed on %s::", img} {print} END{printf "\n"}'
             fi
             echo "::endgroup::"
           done

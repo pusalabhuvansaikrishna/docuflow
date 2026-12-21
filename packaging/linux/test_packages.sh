@@ -38,7 +38,18 @@ echo "-- .deb GUI start on a virtual X11 display (must still be running after 20
 apt-get install -y -qq --no-install-recommends xvfb xauth >/dev/null
 rc=0
 QT_QPA_PLATFORM=xcb timeout 20 xvfb-run -a docuflow || rc=$?
-[ "$rc" = 124 ] || { echo "error: the app exited early (exit code $rc)"; exit 1; }
+if [ "$rc" != 124 ]; then
+  echo "error: the app exited early (exit code $rc). Diagnostics:"
+  apt-get install -y -qq --no-install-recommends gdb fonts-dejavu-core >/dev/null 2>&1 || true
+  echo "-- native backtrace"
+  QT_QPA_PLATFORM=xcb timeout 60 xvfb-run -a gdb -q -batch -ex run -ex bt --args /opt/docuflow/Docuflow 2>&1 \
+    | grep -E '^#[0-9]+|signal|SIG' | head -25 || true
+  echo "-- retry with fonts installed"
+  r2=0; QT_QPA_PLATFORM=xcb timeout 20 xvfb-run -a docuflow >/dev/null 2>&1 || r2=$?; echo "rc=$r2 (124 = runs)"
+  echo "-- retry without OpenGL integration"
+  r3=0; QT_XCB_GL_INTEGRATION=none QT_QPA_PLATFORM=xcb timeout 20 xvfb-run -a docuflow >/dev/null 2>&1 || r3=$?; echo "rc=$r3 (124 = runs)"
+  exit 1
+fi
 echo "GUI started and kept running"
 
 echo "-- AppImage self-test"
