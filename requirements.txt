@@ -1,0 +1,17 @@
+# Docuflow runtime dependencies (Windows 10+, macOS 12+, Linux glibc 2.28+; Python 3.11-3.13).
+# Exact, tested versions used for the GitHub release builds: requirements-release.txt
+# GUI (Essentials = QtCore/QtGui/QtWidgets/QtSvg only, much smaller than full PySide6)
+PySide6-Essentials>=6.8
+# PDF processing
+PyMuPDF>=1.26
+pikepdf>=8.15
+pdf2docx>=0.5.8
+img2pdf>=0.5
+# Images
+Pillow>=10.4
+# Office documents
+python-docx>=1.1
+openpyxl>=3.1
+python-pptx>=1.0
+# Microsoft Office automation (Windows only, optional engine)
+pywin32>=306; sys_platform == "win32"

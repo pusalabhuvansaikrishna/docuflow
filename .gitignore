@@ -1,0 +1,53 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Build output (installers are published as GitHub Release assets, never committed)
+build/
+dist/
+*.spec.bak
+_site/
+*.AppImage
+*.deb
+*.dmg
+*.msi
+*-setup.exe
+
+# Runtime / local data
+temp/
+output/
+tests/_artifacts/
+.docuflow.pid
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# Editors and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node (the website has no dependencies, but keep stray installs out)
+node_modules/

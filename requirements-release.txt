@@ -1,0 +1,18 @@
+# Pinned versions for the release builds (Python 3.12). Chosen as the newest releases that still
+# ship wheels for: Windows x64, macOS 12+ (Apple Silicon AND Intel) and manylinux_2_28 x86_64.
+# Newer releases drop macOS 12/13, Intel Macs or older Linux distributions.
+PySide6-Essentials==6.9.3
+PyMuPDF==1.28.2
+pikepdf==8.15.1
+pdf2docx==0.5.13
+opencv-python-headless==4.10.0.84
+numpy==2.5.5
+img2pdf==0.6.3
+Pillow==13.0.0
+lxml==6.2.1
+python-docx==1.2.0
+openpyxl==3.1.5
+python-pptx==1.0.2
+fonttools==4.69.1
+pywin32==311; sys_platform == "win32"
+pyinstaller==6.22.3

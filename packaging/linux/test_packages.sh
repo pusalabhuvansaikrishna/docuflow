@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Install and run the Linux packages on a clean Debian/Ubuntu system (run as root, e.g. in a container):
+#
+#   docker run --rm -v "$PWD:/src:ro" ubuntu:22.04 bash /src/packaging/linux/test_packages.sh /src/dist 1.2.3
+#
+# 1. installs Docuflow-<ver>-linux-x64.deb with apt (which must resolve every dependency it declares),
+# 2. checks that Qt's X11 platform plugin finds all of its system libraries,
+# 3. starts the installed app's window on a virtual X11 display,
+# 4. runs the self-test of the installed app, the AppImage and the portable tarball.
+set -euo pipefail
+DIST="${1:?usage: test_packages.sh DIST_DIR VERSION}"
+VERSION="${2:?usage: test_packages.sh DIST_DIR VERSION}"
+NAME="Docuflow-$VERSION-linux-x64"
+export DEBIAN_FRONTEND=noninteractive QT_QPA_PLATFORM=offscreen
+. /etc/os-release
+echo "== $PRETTY_NAME"
+
+WORK="$(mktemp -d)"
+cp "$DIST/$NAME.deb" "$DIST/$NAME.AppImage" "$DIST/$NAME.tar.gz" "$WORK/"
+apt-get update -qq
+apt-get install -y -qq --no-install-recommends "$WORK/$NAME.deb" >/dev/null
+echo "installed: $(dpkg-query -W -f '${Package} ${Version}' docuflow)"
+
+test -x /usr/bin/docuflow
+test -f /usr/share/applications/docuflow.desktop
+test -f /usr/share/icons/hicolor/256x256/apps/docuflow.png
+
+# The offscreen self-test does not load the X11 plugin, so check its libraries explicitly.
+xcb="$(find /opt/docuflow -name libqxcb.so -print -quit)"
+[ -n "$xcb" ] || { echo "error: libqxcb.so not found in /opt/docuflow"; exit 1; }
+missing="$(LD_LIBRARY_PATH="$(dirname "$(find /opt/docuflow -name 'libQt6Core.so.6' -print -quit)")" ldd "$xcb" | grep 'not found' || true)"
+if [ -n "$missing" ]; then echo "error: missing libraries for the X11 plugin:"; echo "$missing"; exit 1; fi
+
+echo "-- .deb self-test"
+docuflow --selftest
+
+echo "-- .deb GUI start on a virtual X11 display (must still be running after 20 s)"
+apt-get install -y -qq --no-install-recommends xvfb xauth >/dev/null
+rc=0
+QT_QPA_PLATFORM=xcb timeout 20 xvfb-run -a docuflow || rc=$?
+[ "$rc" = 124 ] || { echo "error: the app exited early (exit code $rc)"; exit 1; }
+echo "GUI started and kept running"
+
+echo "-- AppImage self-test"
+chmod +x "$WORK/$NAME.AppImage"
+(cd "$WORK" && "./$NAME.AppImage" --appimage-extract-and-run --selftest)
+
+echo "-- tarball self-test"
+tar -xzf "$WORK/$NAME.tar.gz" -C "$WORK"
+"$WORK/$NAME/Docuflow" --selftest
+
+apt-get remove -y -qq docuflow >/dev/null
+test ! -e /usr/bin/docuflow
+echo "OK: $PRETTY_NAME"
