@@ -15,12 +15,15 @@ APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb3
 RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
 RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 
-# System libraries that Qt's X11/Wayland platform plugins link against and PyInstaller does not bundle
-# (found with readelf -d over the bundle). apt resolves their own dependencies. These package names exist
+# System libraries Qt's X11/Wayland platform plugins need at run time and PyInstaller does not bundle
+# (Qt's documented X11 requirements plus what readelf -d shows; which ones get bundled depends on the
+# build machine, so all are declared). apt resolves their own dependencies. These package names exist
 # on Debian 11+ and Ubuntu 20.04+ (Qt 6 needs libxcb-util.so.1, which Debian 10 does not have).
 DEB_DEPENDS="libc6 (>= 2.28), libegl1, libgl1, libdrm2, libfontconfig1, libfreetype6, libglib2.0-0, libdbus-1-3, \
-libx11-xcb1, libxcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-util1, \
-libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1"
+libx11-6, libx11-xcb1, libxext6, libxrender1, libxi6, \
+libxcb1, libxcb-cursor0, libxcb-glx0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0, \
+libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-util1, libxcb-xfixes0, libxcb-xinerama0, \
+libxcb-xinput0, libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1"
 
 TARBALL="${1:?usage: make_packages.sh dist/Docuflow-<ver>-linux-x64.tar.gz [--only deb|appimage]}"
 ONLY=""
